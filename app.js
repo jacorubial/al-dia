@@ -298,7 +298,7 @@ function settings() {
 
 // ---------- Notificaciones ----------
 function notifState() { return 'Notification' in window && 'serviceWorker' in navigator ? Notification.permission : 'none'; }
-async function notify(title, body, tag) { const r = await navigator.serviceWorker.ready; return r.showNotification(title, { body, tag, icon: 'icon-192.png', lang: 'es-AR', vibrate: [120, 60, 120] }); }
+async function notify(title, body, tag) { const r = await navigator.serviceWorker.ready; return r.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'badge-96.png', lang: 'es-AR', vibrate: [120, 60, 120] }); }
 async function askNotif() { const p = await Notification.requestPermission(); if (p === 'granted') notify('Listo', 'Acá te van a llegar tus recordatorios.', 'hola').catch(() => {}); if (editing || !S.profile) return welcome(); if (dlg.open) settings(); render(); }
 function tick() {
   if (!S.profile || notifState() !== 'granted') return;
@@ -367,6 +367,8 @@ document.addEventListener('touchend', e => { if (!sw || drag?.on || dragged) ret
 if ('serviceWorker' in navigator && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Cambiar las respuestas no toca los datos hasta terminar; si se cierra antes, todo sigue igual.
 if (S.profile) { W = null; }
+const intro = $('#intro'), endIntro = () => intro?.remove(); // un toque la saltea
+intro?.addEventListener('animationend', e => { if (e.target === intro) endIntro(); }); intro?.addEventListener('click', endIntro); setTimeout(endIntro, 2500);
 render(); tick(); setInterval(tick, 20000);
 let lastDay_ = today();
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; tick(); if (editing || dlg.open || !S.profile) return; if (lastDay_ !== today()) { ui.day = lastDay_ = today(); } render(); });

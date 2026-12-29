@@ -11,8 +11,21 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>
+/* Presentación al abrir: se dibuja el logo, se rellena y el panel sube. Va acá para que se vea desde el primer instante. */
+#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#0d7680;animation:i-up .45s 1.15s cubic-bezier(.7,0,.2,1) forwards}
+#intro svg{width:min(56vw,300px);height:auto;overflow:visible;stroke:#fff;stroke-width:5;fill:#fff;animation:i-pop .45s .65s ease-out both}
+#intro path{stroke-dasharray:1;animation:i-draw .75s ease-in-out both,i-fill .3s .6s both}
+@keyframes i-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes i-fill{from{fill-opacity:0}to{fill-opacity:1}}
+@keyframes i-pop{0%,100%{transform:scale(1)}45%{transform:scale(1.07)}}
+@keyframes i-up{to{transform:translateY(-100%);visibility:hidden}}
+@keyframes i-out{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro{animation:i-out .2s .6s forwards}#intro svg,#intro path{animation:none}}
+</style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><svg viewBox="195 360 817 493"><path pathLength="1" d="M506 360H620V675C620 780 545 853 425 853H195L303 757H418C468 757 506 722 506 675Z"/><path pathLength="1" d="M640 360H835C935 360 1012 425 1012 508C1012 590 950 645 858 645H809L997 853H870L638 574H838C880 574 911 546 911 510C911 474 880 448 842 448H640Z"/></svg></div>
 <div id="app"></div>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
