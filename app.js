@@ -8,7 +8,7 @@ const EMPTY = () => ({ v: 2, profile: null, events: [], tasks: [], projects: [],
     { id: 'tpl2', name: 'Organizar un modelo', steps: '45 Definir fecha y lugar\n35 Armar el equipo y repartir roles\n28 Abrir inscripciones\n14 Preparar guías y materiales\n7 Confirmar asistentes\n1 Repaso general con el equipo\n0 Día del modelo' }] });
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 // Trae los datos guardados y, si son de una versión anterior, los convierte dejando una copia de lo viejo.
-function open_(x) { if (x.profile && (x.v || 1) < 2) { try { localStorage.setItem(KEY + '-antes-de-finanzas', JSON.stringify(x)); } catch {} } return { ...EMPTY(), ...(Object.keys(x).length ? migrate(x) : {}) }; }
+function open_(x) { if (x.profile && (x.v || 1) < 2) { try { localStorage.setItem(KEY + '-antes-de-finanzas', JSON.stringify(x)); } catch {} } return { ...EMPTY(), ...(Object.keys(x).length ? migrate(x) : {}), ...(x.notes && { notes: x.notes.map(n => ({ ...n, text: n.text.replace(/^\[x\] ?/gim, '☑ ').replace(/^\[ ?\] ?/gm, '☐ ') })) }) }; } // las notas viejas tenían casilleros
 let S = open_(read(KEY, {})), saveFailed = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch { saveFailed = true; toast('No se pudo guardar en este dispositivo.'); } };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -46,7 +46,7 @@ const load = d => { const it = itemsOn(d).filter(i => !i.done && (i.k === 'ev' |
 
 // ---------- Pantallas ----------
 const VIEWS = { hoy: 'Hoy', calendario: 'Calendario', tareas: 'Tareas', notas: 'Notas', finanzas: 'Finanzas' };
-const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
+const view = () => { const h = location.hash.slice(1).split('/')[0]; return VIEWS[h] ? h : 'hoy'; };
 const ui = { cal: S.profile?.calView || (innerWidth > 700 ? 'week' : 'three'), day: today(), tasks: 'lista', month: today().slice(0, 7), q: '', project: null, scroll: null, showDone: false };
 const CH = 52;
 
@@ -60,6 +60,7 @@ function render() {
   <main class="${v === 'calendario' ? 'cal' : ''}" data-v="${v}">${{ hoy: vToday, calendario: vCal, tareas: vTasks, notas: vNotes, finanzas: vFin }[v]()}</main>
   <nav aria-label="Secciones">${Object.entries(VIEWS).map(([k, n]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ''}><span>${I[k]}</span>${n}</a>`).join('')}</nav>
   <button class="fab" data-a="quick" aria-label="Agregar">${I.mas}</button></div>`;
+  if (v === 'notas') { $('.fab').hidden = !!openNote(); wireNote(); }
   $('main').scrollTop = keep;
   const ng = $('.grid'); if (ng) ng.scrollTop = ui.scroll ?? Math.max(0, (ui.day === today() || ui.cal !== 'day' ? new Date().getHours() - 1.5 : mins(S.profile.wake || '08:00') / 60 - .5) * CH);
 }
@@ -148,8 +149,29 @@ function toggleTask(id) {
 }
 
 // ---------- Notas ----------
-const noteList = () => { const q = ui.q.toLowerCase(), l = S.notes.filter(n => (n.title + n.text).toLowerCase().includes(q)).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at); return l.map(n => `<button data-a="open" data-k="note" data-id="${n.id}">${n.title ? `<b>${esc(n.title)}${n.pin ? ' (fijada)' : ''}</b>` : ''}${esc(n.text.slice(0, 260)).replace(/^\[x\] ?/gim, '☑ ').replace(/^\[ ?\] ?/gm, '☐ ')}</button>`).join('') || `<p class="empty">${ui.q ? 'No encontré ninguna nota con eso.' : 'Anotá ideas, listas o lo que no quieras olvidarte.'}</p>`; };
-const vNotes = () => `<input id="q" type="search" placeholder="Buscar en las notas" value="${esc(ui.q)}" aria-label="Buscar"><div style="margin:8px 0">${btn('new', 'Nueva nota', 'data-k="note"')}</div><div class="notes">${noteList()}</div>`;
+// En la lista va solo el título. Al tocarla se lee en su propia pantalla (#notas/id) y se edita ahí mismo.
+const noteTitle = n => n.title || n.text.trim().split('\n')[0].slice(0, 80) || 'Sin título';
+const openNote = () => view() === 'notas' ? find('notes', location.hash.split('/')[1]) : null;
+const noteList = () => { const q = ui.q.toLowerCase(); return S.notes.filter(n => (n.title + '\n' + n.text).toLowerCase().includes(q)).sort((a, b) => b.at - a.at).map(n => `<div class="row"><button class="t" data-a="note" data-id="${n.id}">${esc(noteTitle(n))}</button></div>`).join('') || `<p class="empty">${ui.q ? 'No encontré ninguna nota con eso.' : 'Todavía no tenés notas.'}</p>`; };
+function vNotes() {
+  const n = openNote();
+  if (!n) return `${btn('new', 'Agregar nota', 'data-k="note" style="width:100%;margin:4px 0 12px"', 'pri')}<input id="q" type="search" placeholder="Buscar en las notas" value="${esc(ui.q)}" aria-label="Buscar"><div class="notes">${noteList()}</div>`;
+  return `<div class="sh" style="margin:0 -12px">${btn('noteback', 'Volver')}${btn('notedone', 'Listo', 'id="notedone" hidden')}</div><article class="read"><textarea id="n-title" rows="1" readonly aria-label="Título" maxlength="120">${esc(noteTitle(n))}</textarea><textarea id="n-text" rows="1" readonly aria-label="Descripción" placeholder="Tocá acá para escribir">${esc(n.text)}</textarea></article>
+  <div class="chips">${btn('noteto', 'Pasar a tarea', 'data-k="task"', '')}${btn('noteto', 'Pasar a evento', 'data-k="ev"', '')}${btn('notedel', 'Borrar', '', 'del')}</div>`;
+}
+const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+function wireNote() {
+  const id = openNote()?.id; if (!id) return;
+  for (const [el, k] of [[$('#n-title'), 'title'], [$('#n-text'), 'text']]) {
+    grow(el);
+    // Un toque pasa de leer a escribir en el mismo lugar. El blur y focus hacen que aparezca el teclado.
+    el.onclick = () => { if (!el.readOnly) return; el.readOnly = false; el.blur(); el.focus(); };
+    el.onfocus = () => { if (!el.readOnly) $('#notedone').hidden = false; };
+    el.oninput = () => { if (k === 'title') el.value = el.value.replace(/\n/g, ' '); grow(el); const n = find('notes', id); if (!n || (k === 'title' && !el.value.trim())) return; n[k] = k === 'title' ? el.value.trim() : el.value; n.at = Date.now(); save(); };
+    el.onkeydown = e => { if (k === 'title' && e.key === 'Enter') { e.preventDefault(); el.blur(); } };
+    el.onblur = () => { if (el.readOnly) return; setTimeout(() => { if (document.activeElement === el || !el.isConnected) return; el.readOnly = true; const n = find('notes', id); if (k === 'title' && n) { el.value = noteTitle(n); grow(el); } if (![...document.querySelectorAll('.read textarea')].some(t => !t.readOnly)) $('#notedone').hidden = true; }, 0); };
+  }
+}
 
 // ---------- Finanzas ----------
 const thisMonth = () => today().slice(0, 7), monthName = m => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
@@ -231,7 +253,7 @@ const F = {
     get(v) { v.prio = +v.prio; v.remind = +v.remind; v.dur = +v.dur; if ((v.time || v.repeat !== 'none') && !v.date) v.date = today(); } },
   project: { n: ['Nuevo proyecto', 'Editar proyecto'], def: () => ({ name: '' }), html: x => f('name', 'Nombre', 'text', x.name, 'required') },
   tpl: { n: ['Nueva plantilla', 'Editar plantilla'], def: () => ({ name: '', steps: '' }), html: x => f('name', 'Nombre', 'text', x.name, 'required') + `<label>Tareas<textarea name="steps" id="f-steps" rows="8" required placeholder="7 Definir el tema">${esc(x.steps)}</textarea></label><p class="dim">Una por línea. El número es cuántos días antes de la fecha final hay que hacerla.</p>`, get(v) { if (!steps(v).length) return 'Agregá al menos una tarea.'; } },
-  note: { n: ['Nueva nota', 'Editar nota'], def: () => ({ title: '', text: '', pin: false }), html: (x, o) => f('title', 'Título', 'text', x.title) + `<label>Nota<textarea name="text" id="f-text" rows="9">${esc(x.text)}</textarea></label><div class="chips"><button type="button" data-ins>Agregar casillero</button>${o ? '<button type="button" data-conv="task">Pasar a tarea</button><button type="button" data-conv="ev">Pasar a evento</button>' : ''}</div><div data-checks></div><label class="in"><input type="checkbox" name="pin" id="f-pin" ${x.pin ? 'checked' : ''}>Fijar arriba</label>`, get(v) { v.pin = !!v.pin; v.at = Date.now(); if (!v.title && !v.text) return 'Escribí algo primero.'; } },
+  note: { n: ['Nueva nota', 'Nueva nota'], def: () => ({ title: '', text: '' }), html: x => f('title', 'Título', 'text', x.title, 'required maxlength="120"') + `<label>Descripción<textarea name="text" id="f-text" rows="8">${esc(x.text)}</textarea></label>`, get(v) { v.at = Date.now(); } },
   move: { n: ['Nuevo movimiento', 'Editar movimiento'], def: () => ({ type: 'gasto', amount: '', cat: '', date: today(), pay: S.lastPay, note: '' }),
     html: x => `<div class="chips types">${Object.entries(x.type === 'retiro' ? { ...TYPES, retiro: 'Retiro' } : TYPES).map(([k, n]) => `<button type="button" data-type="${k}">${n}</button>`).join('')}</div><input type="hidden" name="type" id="f-type" value="${x.type}"><input type="hidden" name="cat" id="f-cat" value="${esc(x.cat)}"><label class="amount">Monto<span>$<input name="amount" id="f-amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0" value="${amountText(x.amount)}"></span></label><div id="catbox"></div>${find('fixed', x.fixed) ? sel('scope', 'Aplicar cambios a', { all: 'Este mes y los siguientes', one: 'Solo este mes' }, 'all') : '<div class="chips freq"><button type="button" data-every="">Solo esta vez</button><button type="button" data-every="mes">Una vez por mes</button></div><p class="dim" id="freqtip" hidden>Se anota solo el 1 de cada mes, sin que tengas que cargarlo.</p>'}<input type="hidden" name="every" id="f-every" value=""><div class="two" id="datepay">${f('date', 'Fecha', 'date', x.date, 'required')}${sel('pay', 'Medio de pago', { ...(x.pay ? {} : { '': 'Sin especificar' }), ...same(PAYS) }, x.pay)}</div><p class="dim" id="cardtip" hidden>Anotá la compra acá. Cuando pagues el resumen no lo cargues, así no se cuenta dos veces.</p>` + f('note', 'Nota (opcional)', 'text', x.note, 'maxlength="140"'),
     get(v, x) {
@@ -286,14 +308,6 @@ function edit(k, id, o = {}) {
   if (k === 'move') wireMove(fm, x);
   if (k === 'cat' && cats().length < 2) fm.querySelector('[data-rm]')?.remove();
   if (k === 'due') moneyInput($('#f-amount'));
-  if (k === 'note') {
-    const tx = $('#f-text'), box = fm.querySelector('[data-checks]');
-    const checks = () => { box.innerHTML = tx.value.split('\n').map((l, i) => { const m = l.match(/^\[([ x]?)\] ?(.*)/i); return m ? `<label class="in"><input type="checkbox" data-ln="${i}" ${m[1].toLowerCase() === 'x' ? 'checked' : ''}><span class="${m[1].trim() ? 'isdone' : ''}">${esc(m[2])}</span></label>` : ''; }).join(''); };
-    checks(); tx.oninput = checks;
-    box.onchange = e => { const L = tx.value.split('\n'), i = +e.target.dataset.ln; L[i] = L[i].replace(/^\[[ x]?\]/i, e.target.checked ? '[x]' : '[ ]'); tx.value = L.join('\n'); checks(); };
-    fm.querySelector('[data-ins]').onclick = () => { tx.value += (tx.value && !tx.value.endsWith('\n') ? '\n' : '') + '[ ] '; tx.focus(); checks(); };
-    fm.querySelectorAll('[data-conv]').forEach(b => b.onclick = () => { const first = tx.value.split('\n')[0].slice(0, 80), title = $('#f-title').value || first; edit(b.dataset.conv, null, { init: { title, notes: tx.value } }); });
-  }
   if (!id) fm.querySelector('input:not([type=checkbox],[type=hidden])')?.focus();
 }
 // Carga rápida
@@ -306,7 +320,7 @@ function quick() {
     commit(() => {
       if (r.kind === 'event') S.events.push({ ...F.ev.def(), id: uid(), title: r.title, date: r.date, start: r.start || '09:00', allDay: !r.start, end: r.end || hhmm(Math.min(1439, mins(r.start || '09:00') + 60)), repeat: r.repeat });
       else if (r.kind === 'move') { const c = r.type === 'gasto' ? guessCat(r.title) : ''; S.moves.push({ id: uid(), type: r.type, amount: r.amount, cat: r.type === 'ingreso' ? INCOMES.find(n => r.title.toLowerCase().includes(n.toLowerCase())) || (r.title ? 'Otros ingresos' : 'Sueldo') : c, group: c ? find('cats', c).group : '', date: r.date, pay: S.lastPay, note: r.title ? cap(r.title) : '' }); }
-      else if (r.kind === 'note') S.notes.push({ id: uid(), title: '', text: r.title, at: Date.now() });
+      else if (r.kind === 'note') S.notes.push({ id: uid(), title: cap(r.title.slice(0, 120)), text: r.title.length > 120 ? r.title : '', at: Date.now() });
       else S.tasks.push({ ...F.task.def(), id: uid(), title: r.title, date: r.date || '', repeat: r.repeat });
     }, w(r));
   }, '', 'Agregar');
@@ -379,7 +393,9 @@ function tick() {
 
 // ---------- Acciones ----------
 const A = {
-  quick: () => view() === 'finanzas' ? edit('move') : quick(), settings, close: () => dlg.close(), notif: askNotif, test: () => notify('Funciona', 'Así te van a llegar los recordatorios.', 'prueba').catch(() => toast('No se pudo mostrar.')),
+  quick: () => view() === 'finanzas' ? edit('move') : view() === 'notas' ? edit('note') : quick(),
+  note: b => { ui.inNote = true; location.hash = '#notas/' + b.id; }, noteback: () => { if (ui.inNote) { ui.inNote = false; history.back(); } else location.replace('#notas'); }, notedone: () => document.activeElement?.blur(),
+  noteto: b => { const n = openNote(); edit(b.k, null, { init: { title: noteTitle(n), notes: n.text } }); }, notedel: () => { const n = openNote(); A.noteback(); commit(() => S.notes = S.notes.filter(x => x.id !== n.id), 'Nota borrada'); }, settings, close: () => dlg.close(), notif: askNotif, test: () => notify('Funciona', 'Así te van a llegar los recordatorios.', 'prueba').catch(() => toast('No se pudo mostrar.')),
   redo() { dlg.close(); W = { ...W0(), step: 0, areas: S.profile.areas.map(a => a.name) }; S.areasOld = S.profile.areas; const p = S.profile; S.profile = null; welcome(); S.profile = p; editing = true; },
   open: b => edit(b.k, b.id, { occ: b.occ }), new: b => edit(b.k, null, { init: { ...(b.project && { project: b.project }), ...(b.type && { type: b.type }) } }), done: b => toggleTask(b.id),
   goto: b => { ui.day = b.d; ui.cal = 'day'; ui.scroll = null; if (view() !== 'calendario') location.hash = '#calendario'; else render(); },

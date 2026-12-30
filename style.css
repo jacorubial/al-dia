@@ -35,7 +35,8 @@ section{margin-bottom:26px}.sh{display:flex;align-items:center;justify-content:s
 .board{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px}.board>div{flex:0 0 min(80%,320px);scroll-snap-align:center;background:var(--soft);border-radius:16px;padding:10px 12px 14px}
 .card{background:var(--bg);border-radius:12px;padding:4px 10px;margin-top:8px}.card .t{width:100%;text-align:left;padding:6px 0}.card .mv{display:flex;justify-content:space-between}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--ac)}.bar .over{background:var(--red)}
-.notes{columns:2 160px;column-gap:12px}.notes>button{display:block;width:100%;break-inside:avoid;margin-bottom:12px;padding:12px 14px;text-align:left;background:var(--soft);border-radius:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}.notes b{display:block}
+.fab[hidden],#notedone[hidden]{display:none}.notes{margin-top:8px}.read{margin-bottom:26px}.read textarea{display:block;border:0;border-radius:8px;padding:6px 0;min-height:0;resize:none;overflow:hidden;background:none;overflow-wrap:anywhere;outline:0;caret-color:var(--act)}.read textarea[readonly]{cursor:text}
+#n-title{font-size:24px;font-weight:800;line-height:1.2}#n-text{font-size:15px;line-height:1.55;min-height:40vh;margin-top:6px}
 .big{font-size:40px;font-weight:800;line-height:1.1}
 /* finanzas */
 .fin{padding-top:8px}.fin .sh{margin:0 -10px}.fin .sh b{font-size:18px}.fin p{margin:6px 0 0}.fin h2{font-size:clamp(34px,11vw,52px);overflow-wrap:anywhere}.fin dl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 0}.fin dt{font-size:14px}.fin dd{margin:0;font-weight:700;font-size:18px}
