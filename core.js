@@ -48,8 +48,11 @@ function parseQuick(text, now = today()) {
   const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const r = { kind: 'task', title: '', date: null, start: null, end: null, repeat: 'none' };
   const take = re => { const m = flat(raw).match(re); if (m) raw = (raw.slice(0, m.index) + ' ' + raw.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(); return m; };
-  let m = take(/^(?:gaste|pague)\s+\$?\s*(\d[\d.]*(?:,\d+)?)\s*(?:pesos\s*)?(?:(?:en|de)\s+)?/);
-  if (m) return { ...r, kind: 'expense', amount: parseMoney(m[1]), title: raw || 'Gasto', date: now };
+  let m = take(/^(gaste|pague|cobre|ahorre)\s+\$?\s*(\d[\d.]*(?:,\d+)?)(?=\s|$)\s*(?:pesos\b\s*)?/);
+  if (m) {
+    const ayer = take(/(?:^|\s)ayer$/); take(/^(?:en|de|por|para)\s+/);
+    return { ...r, kind: 'move', type: { cobre: 'ingreso', ahorre: 'aporte' }[m[1]] || 'gasto', amount: parseMoney(m[2]), title: raw, date: ayer ? addDays(now, -1) : now };
+  }
   const forced = take(/^(tarea|evento|nota):?\s+/)?.[1];
   if (forced === 'nota') return { ...r, kind: 'note', title: raw };
 
@@ -113,7 +116,7 @@ function dueReminders(S, now = Date.now()) {
   const out = [], t0 = iso(new Date(now)), wake = S.profile?.summary || '09:00', done = S.notified || {};
   const push = (key, when, limit, title, body) => { if (when <= now && now <= limit && !done[key]) out.push({ key, title, body }); };
   const lead = m => m === 0 ? 'Ahora' : m < 60 ? `En ${m} minutos` : m < 1440 ? `En ${m / 60} h` : m === 1440 ? 'Mañana' : `En ${m / 1440} días`;
-  for (let i = 0; i <= 8; i++) {
+  for (let i = 0; i <= 31; i++) {
     const d = addDays(t0, i);
     for (const e of S.events) {
       if (e.remind < 0 || !startsOn(e, d)) continue;
@@ -126,13 +129,9 @@ function dueReminders(S, now = Date.now()) {
       const start = at(d, t.time || wake);
       push(`t:${t.id}:${d}:${t.time || ''}`, start - t.remind * 6e4, at(d, '23:59'), t.title, `Tarea para ${i ? DAYS[D(d).getDay()] : 'hoy'}${t.time ? ' a las ' + t.time : ''}`);
     }
-    for (const b of S.dates) if (startsOn(b, d) && !b.done && (i === 0 || i === b.before))
-      push(`d:${b.id}:${d}:${i}`, at(t0, wake), at(t0, '23:59'), b.title, `${b.kind === 'cumple' ? 'Cumpleaños' : 'Trámite'} ${i ? (i === 1 ? 'mañana' : `en ${i} días`) : 'hoy'}`);
     if (i < 2) for (const v of S.dues) if (v.date === d)
       push(`v:${v.id}:${d}:${i}`, at(t0, wake), at(t0, '23:59'), `Vence ${v.title}`, i ? 'Mañana' : 'Hoy');
   }
-  // Trámites avisados con más de 8 días
-  for (const b of S.dates) if (b.before > 8 && !b.done) { const d = addDays(t0, b.before); if (startsOn(b, d)) push(`d:${b.id}:${d}:${b.before}`, at(t0, wake), at(t0, '23:59'), b.title, `En ${b.before} días`); }
   return out;
 }
 if (typeof module !== 'undefined') module.exports = { parseQuick, parseMoney, startsOn, occursOn, nextDate, addMonths, addDays, dueReminders, iso, D };
