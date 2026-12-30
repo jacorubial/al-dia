@@ -446,7 +446,24 @@ let sw = null;
 document.addEventListener('touchstart', e => { sw = e.target.closest('main.cal') && !e.target.closest('.tray') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
 document.addEventListener('touchend', e => { if (!sw || drag?.on || dragged) return; const x = e.changedTouches[0].clientX - sw[0], y = e.changedTouches[0].clientY - sw[1]; if (Math.abs(x) > 70 && Math.abs(y) < 45) shift(x < 0 ? 1 : -1); }, { passive: true });
 
-if ('serviceWorker' in navigator && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Actualizaciones: la versión nueva se baja sola y se aplica al tocar "Actualizar". Los datos no se tocan.
+function offerUpdate(reg) {
+  if (!reg.waiting || !navigator.serviceWorker.controller || $('#update')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div id="update" role="status"><span>Hay una versión nueva</span><button id="upd-go">Actualizar</button><button id="upd-x" class="ic" aria-label="Más tarde">${I.x}</button></div>`);
+  $('#upd-x').onclick = () => $('#update').remove();
+  $('#upd-go').onclick = e => {
+    e.target.textContent = 'Actualizando…'; e.target.disabled = true;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { try { sessionStorage.setItem('actualizada', '1'); } catch {} location.reload(); }, { once: true });
+    reg.waiting ? reg.waiting.postMessage('actualizar') : location.reload();
+  };
+}
+if ('serviceWorker' in navigator && !framed) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+  const watch = w => w?.addEventListener('statechange', () => { if (w.state === 'installed') offerUpdate(reg); });
+  offerUpdate(reg); watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
+  const check = () => { if (!document.hidden && navigator.onLine) reg.update().catch(() => {}); };
+  document.addEventListener('visibilitychange', check); setInterval(check, 30 * 6e4);
+}).catch(() => {});
+try { if (sessionStorage.getItem('actualizada')) { sessionStorage.removeItem('actualizada'); setTimeout(() => toast('JR ya está actualizada.'), 1700); } } catch {}
 // Cambiar las respuestas no toca los datos hasta terminar; si se cierra antes, todo sigue igual.
 if (S.profile) { W = null; }
 const intro = $('#intro'), endIntro = () => intro?.remove(); // un toque la saltea

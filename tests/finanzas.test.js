@@ -56,3 +56,4 @@ test('una vez por mes: se anota solo, una sola vez, en cada mes', () => {
   const S = { events: [], tasks: [], dues: [], moves: r.moves, fixed: r.fixed, cats: [{ id: 'fac', name: 'Facultad' }], notified: {}, profile: { summary: '09:00' } };
   eq(C.dueReminders(S, new Date(2027, 0, 1, 9, 1).getTime()).map(x => x.title), ['Hoy se paga: Facultad']); eq(C.dueReminders(S, new Date(2027, 0, 2, 9, 1).getTime()), []);
 });
+test('la versión de sw.js está al día (si falla: node version.js)', () => { const v = require('../version.js'); eq(v.current, v.version); });
