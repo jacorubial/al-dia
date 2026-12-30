@@ -36,7 +36,6 @@ section{margin-bottom:26px}.sh{display:flex;align-items:center;justify-content:s
 .card{background:var(--bg);border-radius:12px;padding:4px 10px;margin-top:8px}.card .t{width:100%;text-align:left;padding:6px 0}.card .mv{display:flex;justify-content:space-between}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--ac)}.bar .over{background:var(--red)}
 .notes{columns:2 160px;column-gap:12px}.notes>button{display:block;width:100%;break-inside:avoid;margin-bottom:12px;padding:12px 14px;text-align:left;background:var(--soft);border-radius:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}.notes b{display:block}
-.hab{border-bottom:1px solid var(--line);padding:6px 0 10px}.hab .d7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.hab .d7 button{padding:0;background:var(--soft);font-size:14px}.hab .d7 .on{background:var(--ac);color:var(--on)}.hab .d7 .no{opacity:.4}
 .big{font-size:40px;font-weight:800;line-height:1.1}
 /* calendario */
 .tools{display:flex;align-items:center;padding:0 8px 6px;gap:2px}.tools select{width:auto;margin-left:auto;min-height:44px}

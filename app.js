@@ -2,7 +2,7 @@
 // ---------- Datos ----------
 const KEY = 'aldia-datos', DRAFT = 'aldia-bienvenida';
 const COLORS = ['#0d7680', '#1f5fd0', '#c4314b', '#b8500a', '#2f7d3a', '#8a3b8f', '#4a5560'];
-const EMPTY = () => ({ v: 1, profile: null, events: [], tasks: [], projects: [], notes: [], habits: [], expenses: [], dues: [], dates: [], notified: {},
+const EMPTY = () => ({ v: 1, profile: null, events: [], tasks: [], projects: [], notes: [], habits: [] /* ya no se usa: se conserva lo guardado */, expenses: [], dues: [], dates: [], notified: {},
   templates: [
     { id: 'tpl1', name: 'Preparar una clase', steps: '7 Definir tema y objetivo\n5 Armar la presentación\n3 Preparar la actividad\n1 Repasar y juntar materiales\n0 Dar la clase' },
     { id: 'tpl2', name: 'Organizar un modelo', steps: '45 Definir fecha y lugar\n35 Armar el equipo y repartir roles\n28 Abrir inscripciones\n14 Preparar guías y materiales\n7 Confirmar asistentes\n1 Repaso general con el equipo\n0 Día del modelo' }] });
@@ -47,7 +47,7 @@ const load = d => { const it = itemsOn(d).filter(i => !i.done && (i.k === 'ev' |
 // ---------- Pantallas ----------
 const VIEWS = { hoy: 'Hoy', calendario: 'Calendario', tareas: 'Tareas', notas: 'Notas', vida: 'Vida' };
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
-const ui = { cal: S.profile?.calView || (innerWidth > 700 ? 'week' : 'three'), day: today(), tasks: 'lista', life: 'habitos', month: today().slice(0, 7), q: '', project: null, scroll: null, showDone: false };
+const ui = { cal: S.profile?.calView || (innerWidth > 700 ? 'week' : 'three'), day: today(), tasks: 'lista', life: 'gastos', month: today().slice(0, 7), q: '', project: null, scroll: null, showDone: false };
 const CH = 52;
 
 function render() {
@@ -77,7 +77,7 @@ function vToday() {
   const late = S.tasks.filter(t => !t.done && t.date && t.date < d), top = S.tasks.filter(t => !t.done && !its.some(i => i.id === t.id) && !late.includes(t)).sort((a, b) => b.prio - a.prio || (a.date || '9').localeCompare(b.date || '9')).slice(0, 3);
   const days = [...Array(7)].map((_, i) => addDays(d, i)), L = days.map(load), over = days.filter((_, i) => L[i].over), max = Math.max(8, ...L.map(x => x.h));
   const soon = [...S.dues.filter(v => diff(v.date, d) <= 7).map(v => ({ k: 'due', id: v.id, date: v.date, title: v.title, x: money(v.amount) })), ...S.dates.filter(b => !b.done).map(b => ({ k: 'date', id: b.id, date: startsOn(b, d) ? d : b.repeat === 'yearly' ? nextDate(b, addDays(d, -1)) : b.date, title: b.title, x: b.kind === 'cumple' ? 'Cumpleaños' : 'Trámite' })).filter(b => b.date && diff(b.date, d) <= Math.max(7, find('dates', b.id).before))].sort((a, b) => a.date.localeCompare(b.date));
-  const hab = S.habits.filter(x => x.days.includes(D(d).getDay())), bday = P.birth && P.birth.slice(5) === d.slice(5);
+  const bday = P.birth && P.birth.slice(5) === d.slice(5);
   const sunday = D(d).getDay() === 0, wk = S.tasks.filter(t => t.done && t.doneAt >= addDays(d, -6)).length;
   return `<div class="hero"><h2>${bday ? '¡Feliz cumple' : h < 6 || h >= 20 ? 'Buenas noches' : h < 13 ? 'Buen día' : 'Buenas tardes'}, ${esc(P.name)}${bday ? '!' : ''}</h2><p>${cap(longDate(d))}. ${pend.length ? `Te ${pend.length === 1 ? 'queda 1 cosa' : `quedan ${pend.length} cosas`} para hoy.` : 'No te queda nada para hoy.'}</p>${P.focus ? `<p>Tu objetivo: <b>${esc(P.focus)}</b></p>` : ''}
   <div class="week">${days.map((x, i) => `<button data-a="goto" data-d="${x}" class="${L[i].over ? 'over' : ''}" aria-label="${longDate(x)}: ${L[i].n} cosas${L[i].over ? ', muy cargado' : ''}"><i><b style="height:${Math.round(L[i].h / max * 100)}%"></b></i>${i ? DAYS[D(x).getDay()].slice(0, 3) : 'hoy'}</button>`).join('')}</div></div>
@@ -87,13 +87,7 @@ function vToday() {
   ${sec('Hoy', its.map(itemRow).join('') || '<p class="empty">Día libre. Tocá + para agregar algo.</p>')}
   ${late.length ? sec('Atrasadas', late.map(taskRow).join(''), btn('latetoday', 'Pasar a hoy')) : ''}
   ${top.length ? sec('Para adelantar', top.map(taskRow).join('')) : ''}
-  ${hab.length ? sec('Hábitos', hab.map(x => `<div class="row"><button class="chk ${x.log[d] ? 'on' : ''}" data-a="hab" data-id="${x.id}" data-d="${d}" aria-label="Marcar" aria-pressed="${!!x.log[d]}"></button><button class="t" data-a="open" data-k="habit" data-id="${x.id}">${esc(x.name)}<small>${streak(x)}</small></button></div>`).join('')) : ''}
   ${soon.length ? sec('Se viene', soon.map(x => `<div class="row"><button class="t" data-a="open" data-k="${x.k}" data-id="${x.id}">${esc(x.title)}<small class="${x.date < d ? 'late' : ''}">${x.date < d ? 'Venció ' : ''}${nice(x.date)} · ${x.x}</small></button>${x.k === 'due' ? btn('pay', 'Pagado', `data-id="${x.id}"`, 'sec') : ''}</div>`).join('')) : ''}`;
-}
-function streak(x) {
-  let n = 0, d = today(); if (!x.log[d]) d = addDays(d, -1);
-  for (let i = 0; i < 1000; i++, d = addDays(d, -1)) { if (!x.days.includes(D(d).getDay())) { if (x.days.length) continue; break; } if (!x.log[d]) break; n++; }
-  return n ? `Racha: ${n} ${n === 1 ? 'vez' : 'veces'} seguidas`.replace('1 vez seguidas', '1 vez') : 'Sin racha todavía';
 }
 
 // ---------- Calendario ----------
@@ -159,9 +153,8 @@ const vNotes = () => `<input id="q" type="search" placeholder="Buscar en las not
 
 // ---------- Vida ----------
 function vLife() {
-  const T = { habitos: 'Hábitos', gastos: 'Gastos', fechas: 'Cumples y trámites' }, d = today();
+  const T = { gastos: 'Gastos', fechas: 'Cumples y trámites' }, d = today();
   const seg = `<div class="seg">${Object.entries(T).map(([k, n]) => btn('life', n, `data-t="${k}" aria-pressed="${ui.life === k}"`, '')).join('')}</div>`;
-  if (ui.life === 'habitos') { const w = [...Array(7)].map((_, i) => addDays(d, i - 6)); return seg + (S.habits.map(x => `<div class="hab"><button class="t" style="padding:0;text-align:left" data-a="open" data-k="habit" data-id="${x.id}">${esc(x.name)} <small class="dim">${streak(x)}</small></button><div class="d7">${w.map(y => `<button data-a="hab" data-id="${x.id}" data-d="${y}" class="${x.log[y] ? 'on' : ''} ${x.days.includes(D(y).getDay()) ? '' : 'no'}" aria-pressed="${!!x.log[y]}" aria-label="${longDate(y)}">${DAYS[D(y).getDay()].slice(0, 2)} ${D(y).getDate()}</button>`).join('')}</div></div>`).join('') || '<p class="empty">Todavía no seguís ningún hábito.</p>') + btn('new', 'Nuevo hábito', 'data-k="habit"'); }
   if (ui.life === 'fechas') { const l = S.dates.map(b => ({ b, d: b.repeat === 'yearly' ? nextDate(b, addDays(d, -1)) || b.date : b.date })).sort((a, b) => (a.b.done ? 1 : 0) - (b.b.done ? 1 : 0) || a.d.localeCompare(b.d)); return seg + (l.map(({ b, d: x }) => `<div class="row">${b.kind === 'tramite' ? `<button class="chk ${b.done ? 'on' : ''}" data-a="datedone" data-id="${b.id}" aria-label="Completar" aria-pressed="${!!b.done}"></button>` : '<i class="dot" style="--c:#c4314b"></i>'}<button class="t ${b.done ? 'isdone' : ''}" data-a="open" data-k="date" data-id="${b.id}">${esc(b.title)}<small class="${!b.done && x < d ? 'late' : ''}">${longDate(x)} · ${diff(x, d) > 0 ? `faltan ${diff(x, d)} días` : nice(x)}</small></button></div>`).join('') || '<p class="empty">Cargá cumpleaños, renovaciones y turnos.</p>') + btn('new', 'Agregar fecha', 'data-k="date"'); }
   const m = ui.month, ex = S.expenses.filter(e => e.date.startsWith(m)).sort((a, b) => b.date.localeCompare(a.date)), tot = ex.reduce((s, e) => s + e.amount, 0), B = S.profile.budget, cats = {}; ex.forEach(e => cats[e.cat] = (cats[e.cat] || 0) + e.amount);
   return seg + `<div class="sh">${btn('mon', I.izq, 'data-n="-1" aria-label="Mes anterior"', 'ic')}<h2>${cap(MONTHS[+m.slice(5) - 1])} ${m.slice(0, 4)}</h2>${btn('mon', I.der, 'data-n="1" aria-label="Mes siguiente"', 'ic')}</div><div class="big">${money(tot)}</div>${B ? `<p class="dim" style="margin:4px 0 8px">${tot > B ? `Te pasaste ${money(tot - B)} de tu presupuesto` : `Te quedan ${money(B - tot)} de ${money(B)}`}</p><div class="bar"><b class="${tot > B ? 'over' : ''}" style="width:${Math.min(100, tot / B * 100)}%"></b></div>` : ''}<div style="margin:10px 0 18px">${btn('new', 'Cargar gasto', 'data-k="expense"', 'pri')}</div>
@@ -180,7 +173,7 @@ const f = (n, l, type, v, x = '') => `<label>${l}<input name="${n}" id="f-${n}" 
 const sel = (n, l, o, v) => `<label>${l}<select name="${n}" id="f-${n}">${opt(o, v)}</select></label>`;
 const areaSel = v => sel('area', 'Área', { '': 'Sin área', ...same(areas().map(a => a.name)) }, v || '');
 const dayPick = v => `<div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" data-pick="${i}" aria-pressed="${v.includes(i)}">${DAYS[i].slice(0, 3)}</button>`).join('')}</div>`;
-const LIST = { ev: 'events', task: 'tasks', project: 'projects', tpl: 'templates', note: 'notes', habit: 'habits', expense: 'expenses', due: 'dues', date: 'dates' };
+const LIST = { ev: 'events', task: 'tasks', project: 'projects', tpl: 'templates', note: 'notes', expense: 'expenses', due: 'dues', date: 'dates' };
 const F = {
   ev: { n: ['Nuevo evento', 'Editar evento'], def: () => ({ title: '', date: today(), start: hhmm(Math.min(22, new Date().getHours() + 1) * 60), allDay: false, repeat: 'none', remind: 10, area: '', skip: [] }),
     html: (x, o) => f('title', 'Título', 'text', x.title, 'required') + `<label class="in"><input type="checkbox" name="allDay" id="f-allDay" ${x.allDay ? 'checked' : ''}>Todo el día</label><div class="two">${f('date', 'Fecha', 'date', o?.occ || x.date, 'required')}<span data-if="allday">${f('endDate', 'Hasta', 'date', x.endDate ? addDays(o?.occ || x.date, diff(x.endDate, x.date)) : '')}</span></div><div class="two" data-if="timed">${f('start', 'Empieza', 'time', x.start || '09:00')}${f('end', 'Termina', 'time', x.end || hhmm(Math.min(1439, mins(x.start || '09:00') + 60)))}</div>` + sel('repeat', 'Repetición', x.repeat === 'custom' ? { ...REP, custom: (x.days || []).map(d => DAYS[d]).join(', ') } : REP, x.repeat) + `<span data-if="rep">${f('until', 'Repetir hasta (opcional)', 'date', x.until)}</span>` + sel('remind', 'Aviso', REM, x.remind) + areaSel(x.area) + f('place', 'Lugar', 'text', x.place) + `<label>Notas<textarea name="notes" id="f-notes">${esc(x.notes)}</textarea></label>` + (o?.occ && x.repeat !== 'none' ? sel('scope', 'Aplicar cambios a', { one: 'Solo este día', all: 'Toda la serie' }, 'one') : ''),
@@ -191,7 +184,6 @@ const F = {
   project: { n: ['Nuevo proyecto', 'Editar proyecto'], def: () => ({ name: '' }), html: x => f('name', 'Nombre', 'text', x.name, 'required') },
   tpl: { n: ['Nueva plantilla', 'Editar plantilla'], def: () => ({ name: '', steps: '' }), html: x => f('name', 'Nombre', 'text', x.name, 'required') + `<label>Tareas<textarea name="steps" id="f-steps" rows="8" required placeholder="7 Definir el tema">${esc(x.steps)}</textarea></label><p class="dim">Una por línea. El número es cuántos días antes de la fecha final hay que hacerla.</p>`, get(v) { if (!steps(v).length) return 'Agregá al menos una tarea.'; } },
   note: { n: ['Nueva nota', 'Editar nota'], def: () => ({ title: '', text: '', pin: false }), html: (x, o) => f('title', 'Título', 'text', x.title) + `<label>Nota<textarea name="text" id="f-text" rows="9">${esc(x.text)}</textarea></label><div class="chips"><button type="button" data-ins>Agregar casillero</button>${o ? '<button type="button" data-conv="task">Pasar a tarea</button><button type="button" data-conv="ev">Pasar a evento</button>' : ''}</div><div data-checks></div><label class="in"><input type="checkbox" name="pin" id="f-pin" ${x.pin ? 'checked' : ''}>Fijar arriba</label>`, get(v) { v.pin = !!v.pin; v.at = Date.now(); if (!v.title && !v.text) return 'Escribí algo primero.'; } },
-  habit: { n: ['Nuevo hábito', 'Editar hábito'], def: () => ({ name: '', days: [0, 1, 2, 3, 4, 5, 6], log: {} }), html: x => f('name', 'Hábito', 'text', x.name, 'required') + `<label>Qué días</label>${dayPick(x.days)}`, get(v) { v.days = picks(); if (!v.days.length) return 'Elegí al menos un día.'; } },
   expense: { n: ['Nuevo gasto', 'Editar gasto'], def: () => ({ title: '', amount: '', cat: 'Comida', date: today() }), html: x => f('amount', 'Monto', 'text', String(x.amount).replace('.', ','), 'inputmode="decimal" required') + f('title', 'En qué', 'text', x.title, 'required') + sel('cat', 'Categoría', same(CATS), x.cat) + f('date', 'Fecha', 'date', x.date, 'required'), get(v) { v.amount = parseMoney(v.amount); if (!v.amount) return 'Poné un monto mayor a cero.'; } },
   due: { n: ['Nuevo vencimiento', 'Editar vencimiento'], def: () => ({ title: '', amount: '', date: today(), repeat: 'monthly', cat: 'Casa' }), html: x => f('title', 'Qué vence', 'text', x.title, 'required') + f('amount', 'Monto (opcional)', 'text', String(x.amount || '').replace('.', ','), 'inputmode="decimal"') + f('date', 'Fecha', 'date', x.date, 'required') + sel('repeat', 'Repetición', { none: 'Una sola vez', monthly: 'Todos los meses', yearly: 'Todos los años' }, x.repeat) + sel('cat', 'Categoría', same(CATS), x.cat), get(v) { v.amount = parseMoney(v.amount); v.dia = D(v.date).getDate(); } },
   date: { n: ['Nueva fecha', 'Editar fecha'], def: () => ({ title: '', kind: 'cumple', date: today(), before: 1 }), html: x => f('title', 'Nombre', 'text', x.title, 'required') + sel('kind', 'Tipo', { cumple: 'Cumpleaños (todos los años)', tramite: 'Trámite o vencimiento de documento' }, x.kind) + f('date', 'Fecha', 'date', x.date, 'required') + sel('before', 'Aviso anticipado', { 0: 'Solo el mismo día', 1: '1 día antes', 3: '3 días antes', 7: '1 semana antes', 30: '1 mes antes' }, x.before), get(v) { v.before = +v.before; v.repeat = v.kind === 'cumple' ? 'yearly' : 'none'; } }
@@ -235,7 +227,7 @@ function edit(k, id, o = {}) {
 // Carga rápida
 function quick() {
   const w = r => ({ event: 'Evento', task: 'Tarea', expense: 'Gasto', note: 'Nota' }[r.kind] + ': ' + (r.title || '…') + (r.kind === 'expense' ? `, ${money(r.amount)}` : r.date ? `, ${longDate(r.date)}` : '') + (r.start ? ` a las ${r.start}${r.end ? ' hasta las ' + r.end : ''}` : '') + (r.repeat !== 'none' ? `. ${REP[r.repeat]}` : ''));
-  const fm = sheet('Agregar', `<label>Escribilo como lo dirías<input id="f-quick" name="q" autocomplete="off" placeholder="Reunión el jueves 18hs"></label><p id="prev" class="dim" aria-live="polite">También entiende “gasté 5000 en súper” o “nota: idea para el taller”.</p><div class="chips">${[['ev', 'Evento'], ['task', 'Tarea'], ['note', 'Nota'], ['expense', 'Gasto'], ['due', 'Vencimiento'], ['date', 'Cumple o trámite'], ['habit', 'Hábito']].map(([k, n]) => `<button type="button" data-a="new" data-k="${k}">${n}</button>`).join('')}</div>`, v => {
+  const fm = sheet('Agregar', `<label>Escribilo como lo dirías<input id="f-quick" name="q" autocomplete="off" placeholder="Reunión el jueves 18hs"></label><p id="prev" class="dim" aria-live="polite">También entiende “gasté 5000 en súper” o “nota: idea para el taller”.</p><div class="chips">${[['ev', 'Evento'], ['task', 'Tarea'], ['note', 'Nota'], ['expense', 'Gasto'], ['due', 'Vencimiento'], ['date', 'Cumple o trámite']].map(([k, n]) => `<button type="button" data-a="new" data-k="${k}">${n}</button>`).join('')}</div>`, v => {
     const r = parseQuick(v.q); if (!r.title) return 'Escribí qué querés agregar.';
     dlg.close();
     commit(() => {
@@ -250,9 +242,9 @@ function quick() {
 const guessCat = t => { t = t.toLowerCase(); return [['Comida', /s[uú]per|comida|almuerzo|cena|caf[eé]|verdu|pan|kiosco|delivery/], ['Transporte', /sube|uber|taxi|nafta|cole|tren|didi|cabify/], ['Salidas', /salida|bar|cine|birra|entrada|recital/], ['Casa', /luz|gas|alquiler|internet|expensas/], ['Salud', /farmacia|m[eé]dico|gimnasio/], ['Ropa', /ropa|zapat/], ['Suscripciones', /netflix|spotify|suscrip/]].find(c => c[1].test(t))?.[0] || 'Otros'; };
 
 // ---------- Bienvenida ----------
-const AREAS = ['Trabajo', 'Uniendo Metas', 'Facultad', 'Personal', 'Familia y amigos', 'Salud'], HABS = ['Tomar agua', 'Entrenar', 'Leer', 'Dormir 8 horas', 'Meditar', 'Ordenar', 'Menos celular'];
+const AREAS = ['Trabajo', 'Uniendo Metas', 'Facultad', 'Personal', 'Familia y amigos', 'Salud'];
 let W = read(DRAFT, null), editing = false;
-const W0 = () => ({ step: 0, name: 'Jaco', birth: '', work: [], from: '09:00', to: '18:00', inCal: true, wake: '08:00', sleep: '23:30', areas: ['Trabajo', 'Uniendo Metas', 'Facultad', 'Personal'], habits: [], likes: '', budget: '', focus: '', summary: '09:00', accent: COLORS[0], ...(S.profile || {}) });
+const W0 = () => ({ step: 0, name: 'Jaco', birth: '', work: [], from: '09:00', to: '18:00', inCal: true, wake: '08:00', sleep: '23:30', areas: ['Trabajo', 'Uniendo Metas', 'Facultad', 'Personal'], likes: '', budget: '', focus: '', summary: '09:00', accent: COLORS[0], ...(S.profile || {}) });
 const chips = (list, on, key) => `<div class="chips" data-set="${key}">${list.map(x => `<button type="button" data-v="${esc(x)}" aria-pressed="${on.includes(x)}">${esc(x)}</button>`).join('')}</div>`;
 const Q = [
   () => `<h1>Hola. Esta es tu app.</h1><p>Te hago unas preguntas para dejarla a tu medida. Tus respuestas quedan guardadas en este dispositivo y las podés cambiar cuando quieras.</p><label>¿Cómo te digo?<input name="name" value="${esc(W.name)}" autocomplete="given-name"></label>`,
@@ -260,13 +252,13 @@ const Q = [
   () => `<h1>¿Qué días trabajás?</h1><p>Si no tenés días fijos, seguí de largo.</p>${dayPick(W.work)}<div class="two"><label>Desde<input type="time" name="from" value="${W.from}"></label><label>Hasta<input type="time" name="to" value="${W.to}"></label></div><label class="in"><input type="checkbox" name="inCal" ${W.inCal ? 'checked' : ''}>Mostrar el trabajo en el calendario</label>`,
   () => `<h1>¿A qué hora arranca y termina tu día?</h1><div class="two"><label>Me levanto<input type="time" name="wake" value="${W.wake}"></label><label>Me acuesto<input type="time" name="sleep" value="${W.sleep}"></label></div><label>¿A qué hora te aviso lo del día?<input type="time" name="summary" value="${W.summary}"></label>`,
   () => `<h1>¿En qué áreas se divide tu vida?</h1><p>Cada una tiene su color en el calendario.</p>${chips([...new Set([...AREAS, ...W.areas])], W.areas, 'areas')}<label>Agregar otra<input name="more" placeholder="Escribila y tocá Seguir"></label>`,
-  () => `<h1>¿Qué hábitos querés sostener?</h1><p>Mejor pocos. Después sumás más.</p>${chips([...new Set([...HABS, ...W.habits])], W.habits, 'habits')}<label>Agregar otro<input name="more" placeholder="Escribilo y tocá Seguir"></label>`,
   () => `<h1>¿Cuánto querés gastar por mes, como mucho?</h1><p>Te muestro cuánto te queda. Podés dejarlo vacío.</p><label>Presupuesto mensual en pesos<input name="budget" inputmode="decimal" value="${esc(W.budget)}"></label>`,
   () => `<h1>¿Qué te gustaría lograr este año?</h1><p>Lo vas a ver todos los días en la pantalla de inicio.</p><label>Tu objetivo<input name="focus" maxlength="90" value="${esc(W.focus)}"></label><label>¿Qué te gusta hacer en tu tiempo libre?<textarea name="likes">${esc(W.likes)}</textarea></label>`,
   () => `<h1>Elegí tu color</h1><div class="chips">${COLORS.map((c, i) => `<button type="button" class="sw" data-color="${c}" style="background:${c};border-color:#ffffff80" aria-label="Color ${i + 1}" aria-pressed="${W.accent === c}"></button>`).join('')}</div><h1 style="font-size:28px;margin-top:14px">¿Te mando recordatorios?</h1><p>${framed ? 'En esta vista previa no se pueden activar. En la app instalada, sí.' : { granted: 'Las notificaciones ya están activadas.', denied: 'Están bloqueadas. Se activan desde los permisos del sitio en Chrome.', none: 'Este navegador no las permite.' }[notifState()] || 'Tu celular te va a pedir permiso al tocar el botón.'}</p>${!framed && notifState() === 'default' ? '<div class="chips"><button type="button" data-a="notif">Activar notificaciones</button></div>' : ''}`
 ];
 function welcome() {
   if (!W) W = W0();
+  W.step = Math.min(W.step, Q.length - 1);
   document.documentElement.style.setProperty('--ac', W.accent);
   $('#app').innerHTML = `<div class="wel"><div class="bar" role="progressbar" aria-label="Avance" aria-valuenow="${W.step + 1}" aria-valuemax="${Q.length}"><b style="width:${(W.step + 1) / Q.length * 100}%"></b></div><form id="wf" novalidate>${Q[W.step]()}<p class="err" style="color:inherit" role="alert"></p></form><footer>${W.step ? '<button type="button" data-w="-1">Atrás</button>' : '<i></i>'}<button class="go" form="wf">${W.step === Q.length - 1 ? 'Empezar' : 'Seguir'}</button></footer></div>`;
   const fm = $('#wf'), keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify(W)); } catch {} };
@@ -277,13 +269,12 @@ function welcome() {
   const bk = $('[data-w]'); if (bk) bk.onclick = () => { grab(); W.step--; keep(); welcome(); };
 }
 function finish() {
-  const old = S.areasOld || [], p = { ...W, budget: parseMoney(W.budget), areas: W.areas.map((n, i) => old.find(a => a.name === n) || { name: n, color: COLORS[i % COLORS.length] }) }; delete p.step; p.habits = undefined;
+  const old = S.areasOld || [], p = { ...W, budget: parseMoney(W.budget), areas: W.areas.map((n, i) => old.find(a => a.name === n) || { name: n, color: COLORS[i % COLORS.length] }) }; delete p.step;
   S.profile = p; delete S.areasOld;
   S.events = S.events.filter(e => e.src !== 'work');
   if (p.work.length && p.inCal) S.events.push({ ...F.ev.def(), id: uid(), src: 'work', title: 'Trabajo', date: monday(today()), start: p.from, end: p.to, repeat: 'custom', days: p.work, remind: -1, area: p.areas.some(a => a.name === 'Trabajo') ? 'Trabajo' : '' });
   // El lunes de referencia solo cuenta si se trabaja los lunes
   const w = S.events.find(e => e.src === 'work'); if (w) while (!p.work.includes(D(w.date).getDay())) w.date = addDays(w.date, 1);
-  for (const h of W.habits) if (!S.habits.some(x => x.name === h)) S.habits.push({ ...F.habit.def(), id: uid(), name: h });
   save(); W = null; editing = false; try { localStorage.removeItem(DRAFT); } catch {}
   navigator.storage?.persist?.().catch(() => {}); location.hash = '#hoy'; render();
 }
@@ -314,9 +305,9 @@ function tick() {
 // ---------- Acciones ----------
 const A = {
   quick, settings, close: () => dlg.close(), notif: askNotif, test: () => notify('Funciona', 'Así te van a llegar los recordatorios.', 'prueba').catch(() => toast('No se pudo mostrar.')),
-  redo() { dlg.close(); W = { ...W0(), step: 0, habits: S.habits.map(h => h.name), areas: S.profile.areas.map(a => a.name), budget: S.profile.budget || '' }; S.areasOld = S.profile.areas; const p = S.profile; S.profile = null; welcome(); S.profile = p; editing = true; },
+  redo() { dlg.close(); W = { ...W0(), step: 0, areas: S.profile.areas.map(a => a.name), budget: S.profile.budget || '' }; S.areasOld = S.profile.areas; const p = S.profile; S.profile = null; welcome(); S.profile = p; editing = true; },
   open: b => edit(b.k, b.id, { occ: b.occ }), new: b => edit(b.k, null, { init: b.project ? { project: b.project } : {} }), done: b => toggleTask(b.id),
-  hab: b => commit(() => { const h = find('habits', b.id); if (h.log[b.d]) delete h.log[b.d]; else h.log[b.d] = 1; }), goto: b => { ui.day = b.d; ui.cal = 'day'; ui.scroll = null; if (view() !== 'calendario') location.hash = '#calendario'; else render(); },
+  goto: b => { ui.day = b.d; ui.cal = 'day'; ui.scroll = null; if (view() !== 'calendario') location.hash = '#calendario'; else render(); },
   gweek: () => { ui.day = addDays(today(), 1); ui.cal = 'week'; location.hash = '#calendario'; }, latetoday: () => commit(() => S.tasks.forEach(t => { if (!t.done && t.date && t.date < today()) t.date = today(); }), 'Pasadas a hoy'),
   today: () => { ui.day = today(); ui.scroll = null; $('.grid')?.remove(); render(); }, prev: () => shift(-1), next: () => shift(1), tab: b => { ui.tasks = b.t; ui.project = null; render(); }, life: b => { ui.life = b.t; render(); }, project: b => { ui.project = b.id || null; render(); }, showdone: () => { ui.showDone = !ui.showDone; render(); },
   mon: b => { ui.month = addMonths(ui.month + '-01', +b.n).slice(0, 7); render(); },
