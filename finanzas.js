@@ -52,6 +52,21 @@ function setBudget(budgets, month, b, current) {
 // Cambiar una categoría de grupo afecta desde el mes actual; los meses anteriores quedan igual.
 const regroup = (moves, catId, group, current) => moves.map(m => m.type === 'gasto' && m.cat === catId && m.date.slice(0, 7) >= current ? { ...m, group } : m);
 
+// Movimientos de una vez por mes. `last` es el último mes ya anotado: si se borra uno, no vuelve a aparecer.
+function addFixed(fixed, moves, cats, current) {
+  const add = [], out = fixed.map(f => {
+    let m = f.last;
+    while (m < current) { m = nextMonth(m); add.push({ id: `${f.id}-${m}`, fixed: f.id, type: f.type, amount: f.amount, cat: f.cat, group: f.type === 'gasto' ? cats.find(c => c.id === f.cat)?.group || 'nec' : '', date: m + '-01', pay: f.pay, note: f.note }); }
+    return m === f.last ? f : { ...f, last: m };
+  });
+  return add.length ? { fixed: out, moves: [...moves, ...add] } : null;
+}
+// Cambia el monto (u otro dato) desde un mes en adelante, sin tocar los anteriores.
+function changeFixed(fixed, moves, id, from, v) {
+  return { fixed: fixed.map(f => f.id === id ? { ...f, type: v.type, amount: v.amount, cat: v.cat, pay: v.pay, note: v.note } : f),
+    moves: moves.map(m => m.fixed === id && m.date.slice(0, 7) >= from ? { ...m, type: v.type, amount: v.amount, cat: v.cat, group: v.group, pay: v.pay, note: v.note } : m) };
+}
+
 // Pagar el resumen no es un gasto: las compras ya se cargaron una por una.
 const isCardPayment = t => /^(pago |pagar )?(de |del )?(el |la )?(resumen|tarjeta|visa|mastercard|master|amex)(?! sube)\b/i.test(t.trim());
 // Números largos que parecen de tarjeta, CBU o CVU.
@@ -66,4 +81,4 @@ function migrate(S) {
   const events = dates.filter(d => !d.done).map(d => ({ id: d.id, title: d.kind === 'cumple' && !/cumple/i.test(d.title) ? 'Cumple de ' + d.title : d.title, date: d.date, allDay: true, endDate: null, start: '09:00', end: '10:00', repeat: d.kind === 'cumple' ? 'yearly' : 'none', until: '', remind: (d.before || 0) * 1440, area: '', skip: [] }));
   return { ...rest, v: 2, cats, budgets: S.budgets || {}, moves: [...(S.moves || []), ...moves], events: [...(S.events || []), ...events], dues: (S.dues || []).map(v => ({ ...v, cat: byName(v.cat).id })) };
 }
-if (typeof module !== 'undefined') module.exports = { money, parsePct, pctText, monthSummary, budgetError, budgetAmounts, budgetFor, setBudget, regroup, isCardPayment, hasAccountNumber, migrate, defaultCats, nextMonth };
+if (typeof module !== 'undefined') module.exports = { money, parsePct, pctText, monthSummary, budgetError, budgetAmounts, budgetFor, setBudget, regroup, addFixed, changeFixed, isCardPayment, hasAccountNumber, migrate, defaultCats, nextMonth };

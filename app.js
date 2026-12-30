@@ -2,7 +2,7 @@
 // ---------- Datos ----------
 const KEY = 'aldia-datos', DRAFT = 'aldia-bienvenida';
 const COLORS = ['#0d7680', '#1f5fd0', '#c4314b', '#b8500a', '#2f7d3a', '#8a3b8f', '#4a5560'];
-const EMPTY = () => ({ v: 2, profile: null, events: [], tasks: [], projects: [], notes: [], dues: [], moves: [], cats: defaultCats(), budgets: {}, lastPay: 'Débito', notified: {},
+const EMPTY = () => ({ v: 2, profile: null, events: [], tasks: [], projects: [], notes: [], dues: [], moves: [], fixed: [], cats: defaultCats(), budgets: {}, lastPay: 'Débito', notified: {},
   templates: [
     { id: 'tpl1', name: 'Preparar una clase', steps: '7 Definir tema y objetivo\n5 Armar la presentación\n3 Preparar la actividad\n1 Repasar y juntar materiales\n0 Dar la clase' },
     { id: 'tpl2', name: 'Organizar un modelo', steps: '45 Definir fecha y lugar\n35 Armar el equipo y repartir roles\n28 Abrir inscripciones\n14 Preparar guías y materiales\n7 Confirmar asistentes\n1 Repaso general con el equipo\n0 Día del modelo' }] });
@@ -165,8 +165,9 @@ function vFin() {
   <div class="chips add">${btn('new', 'Cargar gasto', 'data-k="move" data-type="gasto"', 'pri')}${btn('new', 'Ingreso', 'data-k="move" data-type="ingreso"', 'sec')}${btn('new', 'Ahorro', 'data-k="move" data-type="aporte"', 'sec')}</div>
   ${B ? '' : `<div class="note"><p><b>Armá tu presupuesto.</b> Decime cuánto entra por mes y te muestro cuánto podés usar en cada grupo.</p>${btn('budget', 'Armar presupuesto', '', 'pri')}</div>`}
   ${sec('Presupuesto', ['nec', 'aho', 'gus'].map(bar).join(''), B ? btn('budget', 'Editar') : '')}
+  ${S.fixed.length ? sec('Una vez por mes', S.fixed.map(x => { const mv = S.moves.filter(y => y.fixed === x.id).sort((a, b) => b.date.localeCompare(a.date))[0]; return `<div class="row"><button class="t" ${mv ? `data-a="open" data-k="move" data-id="${mv.id}"` : ''}>${esc(x.type === 'gasto' ? catName(x.cat) : x.type === 'ingreso' ? x.cat : 'Aporte al ahorro')}<small>${[money(x.amount), x.note].filter(Boolean).map(esc).join(' · ')}</small></button>${btn('unfix', 'No repetir', `data-id="${x.id}"`, 'sec')}</div>`; }).join('')) : ''}
   ${sec('Vencimientos', S.dues.slice().sort((a, b) => a.date.localeCompare(b.date)).map(v => `<div class="row"><button class="t" data-a="open" data-k="due" data-id="${v.id}">${esc(v.title)}<small class="${v.date < d ? 'late' : ''}">${v.date < d ? 'Venció ' : ''}${nice(v.date)}${v.amount ? ' · ' + money(v.amount) : ''}</small></button>${btn('pay', 'Pagado', `data-id="${v.id}"`, 'sec')}</div>`).join('') || '<p class="empty">Tarjeta, alquiler, suscripciones: te aviso el día antes.</p>', btn('new', 'Agregar', 'data-k="due"'))}
-  ${sec('Movimientos', list.map(x => { const h = x.date !== last ? `<h3 class="day">${cap(x.date === d ? 'hoy' : longDate(x.date))}</h3>` : ''; last = x.date; const main = x.type === 'gasto' ? catName(x.cat) : x.type === 'aporte' ? 'Aporte al ahorro' : x.type === 'retiro' ? 'Retiro del ahorro' : x.cat || 'Ingreso'; return `${h}<div class="row"><button class="t" data-a="open" data-k="move" data-id="${x.id}">${esc(main)}<small>${[x.note, x.pay].filter(Boolean).map(esc).join(' · ')}</small></button><b class="${x.type === 'ingreso' ? 'in' : ''}">${x.type === 'ingreso' || x.type === 'retiro' ? '+' : '-'}${money(x.amount)}</b></div>`; }).join('') || '<p class="empty">Todavía no hay movimientos en este mes.</p>')}
+  ${sec('Movimientos', list.map(x => { const h = x.date !== last ? `<h3 class="day">${cap(x.date === d ? 'hoy' : longDate(x.date))}</h3>` : ''; last = x.date; const main = x.type === 'gasto' ? catName(x.cat) : x.type === 'aporte' ? 'Aporte al ahorro' : x.type === 'retiro' ? 'Retiro del ahorro' : x.cat || 'Ingreso'; return `${h}<div class="row"><button class="t" data-a="open" data-k="move" data-id="${x.id}">${esc(main)}<small>${[x.note, x.pay, find('fixed', x.fixed) && 'una vez por mes'].filter(Boolean).map(esc).join(' · ')}</small></button><b class="${x.type === 'ingreso' ? 'in' : ''}">${x.type === 'ingreso' || x.type === 'retiro' ? '+' : '-'}${money(x.amount)}</b></div>`; }).join('') || '<p class="empty">Todavía no hay movimientos en este mes.</p>')}
   ${sec('Categorías', ['nec', 'gus'].map(g => `<p class="dim" style="margin:4px 0 8px">${GROUPS[g]}</p><div class="chips" style="margin-bottom:12px">${cats().filter(c => c.group === g).map(c => `<button data-a="open" data-k="cat" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div>`).join(''), btn('new', 'Agregar', 'data-k="cat"'))}`;
 }
 // Pone los puntos de miles mientras se escribe
@@ -182,6 +183,8 @@ function moneyInput(i, after) {
   });
 }
 const amountText = n => n ? money(n).slice(1) : '';
+// Anota lo que se repite todos los meses. Devuelve true si agregó algo.
+function monthly() { const r = addFixed(S.fixed, S.moves, S.cats, thisMonth()); if (r) Object.assign(S, r); return !!r; }
 function budgetSheet() {
   const m = ui.month, B = budgetFor(S.budgets, m) || { income: '', nec: 62.5, aho: 18.75, gus: 18.75 }, past = m < thisMonth();
   const get = v => ({ income: parseMoney(v.income), nec: parsePct(v.nec), aho: parsePct(v.aho), gus: parsePct(v.gus) });
@@ -201,9 +204,11 @@ function wireMove(fm, x) {
     if (!opts.some(o => o[0] === C.value)) C.value = t === 'ingreso' ? INCOMES[0] : '';
     box.innerHTML = opts.length ? `<div class="chips">${opts.map(([id, n]) => `<button type="button" data-cat="${esc(id)}" aria-pressed="${C.value === id}">${esc(n)}</button>`).join('')}</div>` : `<p class="dim">${t === 'aporte' ? 'No cuenta como gasto: baja tu disponible y suma a tu ahorro.' : ''}</p>`;
     fm.querySelectorAll('[data-type]').forEach(b => b.setAttribute('aria-pressed', b.dataset.type === t));
+    const ev = $('#f-every').value; fm.querySelectorAll('[data-every]').forEach(b => b.setAttribute('aria-pressed', b.dataset.every === ev));
+    if ($('#freqtip')) $('#freqtip').hidden = !ev; $('#f-date').parentElement.hidden = !!ev; $('#f-date').parentElement.style.display = ev ? 'none' : ''; $('#datepay').style.gridTemplateColumns = ev ? '1fr' : '';
     $('#cardtip').hidden = !(t === 'gasto' && pay.value === 'Crédito');
   };
-  fm.addEventListener('click', e => { const c = e.target.closest('[data-cat]'), t = e.target.closest('[data-type]'); if (c) C.value = c.dataset.cat; else if (t) { T.value = t.dataset.type; } else return; $('.err').textContent = ''; draw(); });
+  fm.addEventListener('click', e => { const c = e.target.closest('[data-cat]'), t = e.target.closest('[data-type]'), q = e.target.closest('[data-every]'); if (q) $('#f-every').value = q.dataset.every; else if (c) C.value = c.dataset.cat; else if (t) { T.value = t.dataset.type; } else return; $('.err').textContent = ''; draw(); });
   pay.addEventListener('change', draw); moneyInput($('#f-amount')); draw();
 }
 
@@ -228,7 +233,7 @@ const F = {
   tpl: { n: ['Nueva plantilla', 'Editar plantilla'], def: () => ({ name: '', steps: '' }), html: x => f('name', 'Nombre', 'text', x.name, 'required') + `<label>Tareas<textarea name="steps" id="f-steps" rows="8" required placeholder="7 Definir el tema">${esc(x.steps)}</textarea></label><p class="dim">Una por línea. El número es cuántos días antes de la fecha final hay que hacerla.</p>`, get(v) { if (!steps(v).length) return 'Agregá al menos una tarea.'; } },
   note: { n: ['Nueva nota', 'Editar nota'], def: () => ({ title: '', text: '', pin: false }), html: (x, o) => f('title', 'Título', 'text', x.title) + `<label>Nota<textarea name="text" id="f-text" rows="9">${esc(x.text)}</textarea></label><div class="chips"><button type="button" data-ins>Agregar casillero</button>${o ? '<button type="button" data-conv="task">Pasar a tarea</button><button type="button" data-conv="ev">Pasar a evento</button>' : ''}</div><div data-checks></div><label class="in"><input type="checkbox" name="pin" id="f-pin" ${x.pin ? 'checked' : ''}>Fijar arriba</label>`, get(v) { v.pin = !!v.pin; v.at = Date.now(); if (!v.title && !v.text) return 'Escribí algo primero.'; } },
   move: { n: ['Nuevo movimiento', 'Editar movimiento'], def: () => ({ type: 'gasto', amount: '', cat: '', date: today(), pay: S.lastPay, note: '' }),
-    html: x => `<div class="chips types">${Object.entries(x.type === 'retiro' ? { ...TYPES, retiro: 'Retiro' } : TYPES).map(([k, n]) => `<button type="button" data-type="${k}">${n}</button>`).join('')}</div><input type="hidden" name="type" id="f-type" value="${x.type}"><input type="hidden" name="cat" id="f-cat" value="${esc(x.cat)}"><label class="amount">Monto<span>$<input name="amount" id="f-amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0" value="${amountText(x.amount)}"></span></label><div id="catbox"></div><div class="two">${f('date', 'Fecha', 'date', x.date, 'required')}${sel('pay', 'Medio de pago', { ...(x.pay ? {} : { '': 'Sin especificar' }), ...same(PAYS) }, x.pay)}</div><p class="dim" id="cardtip" hidden>Anotá la compra acá. Cuando pagues el resumen no lo cargues, así no se cuenta dos veces.</p>` + f('note', 'Nota (opcional)', 'text', x.note, 'maxlength="140"'),
+    html: x => `<div class="chips types">${Object.entries(x.type === 'retiro' ? { ...TYPES, retiro: 'Retiro' } : TYPES).map(([k, n]) => `<button type="button" data-type="${k}">${n}</button>`).join('')}</div><input type="hidden" name="type" id="f-type" value="${x.type}"><input type="hidden" name="cat" id="f-cat" value="${esc(x.cat)}"><label class="amount">Monto<span>$<input name="amount" id="f-amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0" value="${amountText(x.amount)}"></span></label><div id="catbox"></div>${find('fixed', x.fixed) ? sel('scope', 'Aplicar cambios a', { all: 'Este mes y los siguientes', one: 'Solo este mes' }, 'all') : '<div class="chips freq"><button type="button" data-every="">Solo esta vez</button><button type="button" data-every="mes">Una vez por mes</button></div><p class="dim" id="freqtip" hidden>Se anota solo el 1 de cada mes, sin que tengas que cargarlo.</p>'}<input type="hidden" name="every" id="f-every" value=""><div class="two" id="datepay">${f('date', 'Fecha', 'date', x.date, 'required')}${sel('pay', 'Medio de pago', { ...(x.pay ? {} : { '': 'Sin especificar' }), ...same(PAYS) }, x.pay)}</div><p class="dim" id="cardtip" hidden>Anotá la compra acá. Cuando pagues el resumen no lo cargues, así no se cuenta dos veces.</p>` + f('note', 'Nota (opcional)', 'text', x.note, 'maxlength="140"'),
     get(v, x) {
       v.amount = parseMoney(v.amount); if (!v.amount) return 'Poné un monto mayor a cero.';
       if (v.type === 'gasto' && !v.cat) return 'Elegí una categoría.';
@@ -237,6 +242,15 @@ const F = {
       // El grupo queda fijo en el movimiento, salvo que cambie la categoría
       v.group = v.type === 'gasto' ? (x.type === 'gasto' && x.cat === v.cat && x.group ? x.group : find('cats', v.cat).group) : '';
       if (v.pay) S.lastPay = v.pay;
+    },
+    save(x, v, id) {
+      const { every, scope, ...d } = v, m = id ? x.date.slice(0, 7) : thisMonth();
+      if (every) { // pasa a repetirse; si es nuevo, arranca este mes
+        const fid = 'mes-' + uid(), n = { ...x, ...d, id: id || `${fid}-${m}`, fixed: fid, date: id ? x.date : m + '-01' };
+        S.fixed.push({ id: fid, type: d.type, amount: d.amount, cat: d.cat, pay: d.pay, note: d.note, last: m });
+        S.moves = id ? S.moves.map(y => y.id === id ? n : y) : [...S.moves, n]; monthly();
+      } else if (id) { if (scope === 'all') Object.assign(S, changeFixed(S.fixed, S.moves, x.fixed, m, d)); Object.assign(find('moves', id), d); }
+      else S.moves.push({ ...x, ...d, id: uid() });
     } },
   cat: { n: ['Nueva categoría', 'Editar categoría'], def: () => ({ name: '', group: 'nec' }), html: x => f('name', 'Nombre', 'text', x.name, 'required maxlength="30"') + sel('group', 'Grupo', { nec: GROUPS.nec, gus: GROUPS.gus }, x.group) + '<p class="dim">Si cambiás el grupo, vale desde este mes. Los meses anteriores quedan igual.</p>',
     get(v, x) { if (S.cats.some(c => c.id !== x.id && !c.off && c.name.toLowerCase() === v.name.toLowerCase())) return 'Ya tenés una categoría con ese nombre.'; }, after(x) { S.moves = regroup(S.moves, x.id, x.group, thisMonth()); } },
@@ -261,11 +275,12 @@ function edit(k, id, o = {}) {
     dlg.close();
     commit(() => {
       const scope = v.scope; delete v.scope;
-      if (!id) S[LIST[k]].push({ ...x, ...v, id: uid() });
+      if (T.save) T.save(x, { ...v, scope }, id);
+      else if (!id) S[LIST[k]].push({ ...x, ...v, id: uid() });
       else if (occ && x.repeat !== 'none' && scope === 'one') { x.skip = [...(x.skip || []), occ]; S.events.push({ ...x, ...v, id: uid(), repeat: 'none', until: '', skip: [] }); }
       else { if (occ) { const n = diff(v.date, occ); if (v.endDate) v.endDate = addDays(v.endDate, diff(x.date, occ)); v.date = addDays(x.date, n); x.skip = (x.skip || []).map(s => addDays(s, n)); } Object.assign(x, v); T.after?.(x); }
     }, 'Guardado');
-  }, id ? (k === 'ev' && x.repeat !== 'none' ? '<button type="button" class="del" data-rm="one">Borrar este día</button><button type="button" class="del" data-rm="all">Borrar la serie</button>' : '<button type="button" class="del" data-rm="all">Borrar</button>') : '');
+  }, id ? (k === 'ev' && x.repeat !== 'none' ? '<button type="button" class="del" data-rm="one">Borrar este día</button><button type="button" class="del" data-rm="all">Borrar la serie</button>' : `<button type="button" class="del" data-rm="all">${k === 'move' && find('fixed', x.fixed) ? 'Borrar este mes' : 'Borrar'}</button>`) : '');
   fm.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { dlg.close(); commit(() => { if (b.dataset.rm === 'one') x.skip = [...(x.skip || []), occ]; else if (k === 'cat') x.off = true; else { S[LIST[k]] = S[LIST[k]].filter(y => y !== x); if (k === 'project') { S.tasks.forEach(t => { if (t.project === id) t.project = ''; }); ui.project = null; } } }, 'Borrado'); });
   if (k === 'ev') { let len = mins($('#f-end').value) - mins($('#f-start').value); $('#f-start').onchange = e => { if (e.target.value) $('#f-end').value = hhmm(Math.min(1439, mins(e.target.value) + Math.max(15, len))); }; $('#f-end').onchange = () => { const n = mins($('#f-end').value || '0:0') - mins($('#f-start').value || '0:0'); if (n > 0) len = n; }; }
   if (k === 'move') wireMove(fm, x);
@@ -350,8 +365,10 @@ function notifState() { return 'Notification' in window && 'serviceWorker' in na
 async function notify(title, body, tag) { const r = await navigator.serviceWorker.ready; return r.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'badge-96.png', lang: 'es-AR', vibrate: [120, 60, 120] }); }
 async function askNotif() { const p = await Notification.requestPermission(); if (p === 'granted') notify('Listo', 'Acá te van a llegar tus recordatorios.', 'hola').catch(() => {}); if (editing || !S.profile) return welcome(); if (dlg.open) settings(); render(); }
 function tick() {
-  if (!S.profile || notifState() !== 'granted') return;
+  if (!S.profile) return;
   S = { ...S, ...read(KEY, {}) }; // por si hay otra ventana abierta
+  if (monthly()) { save(); if (!dlg.open && !editing) render(); }
+  if (notifState() !== 'granted') return;
   const now = Date.now(), R = dueReminders(S, now), d = today(), k = 'resumen:' + d;
   if (now >= at(d, S.profile.summary) && now < at(d, S.profile.summary) + 3 * 36e5 && !S.notified[k]) { const n = itemsOn(d).filter(i => !i.done); R.unshift({ key: k, title: `Tu día, ${S.profile.name}`, body: n.length ? n.slice(0, 5).map(i => (i.start ? i.start + ' ' : '') + i.title).join('\n') : 'No tenés nada agendado para hoy.' }); }
   if (!R.length) return;
@@ -367,7 +384,7 @@ const A = {
   open: b => edit(b.k, b.id, { occ: b.occ }), new: b => edit(b.k, null, { init: { ...(b.project && { project: b.project }), ...(b.type && { type: b.type }) } }), done: b => toggleTask(b.id),
   goto: b => { ui.day = b.d; ui.cal = 'day'; ui.scroll = null; if (view() !== 'calendario') location.hash = '#calendario'; else render(); },
   gweek: () => { ui.day = addDays(today(), 1); ui.cal = 'week'; location.hash = '#calendario'; }, latetoday: () => commit(() => S.tasks.forEach(t => { if (!t.done && t.date && t.date < today()) t.date = today(); }), 'Pasadas a hoy'),
-  today: () => { ui.day = today(); ui.scroll = null; $('.grid')?.remove(); render(); }, prev: () => shift(-1), next: () => shift(1), tab: b => { ui.tasks = b.t; ui.project = null; render(); }, budget: budgetSheet, project: b => { ui.project = b.id || null; render(); }, showdone: () => { ui.showDone = !ui.showDone; render(); },
+  today: () => { ui.day = today(); ui.scroll = null; $('.grid')?.remove(); render(); }, prev: () => shift(-1), next: () => shift(1), tab: b => { ui.tasks = b.t; ui.project = null; render(); }, budget: budgetSheet, unfix: b => commit(() => S.fixed = S.fixed.filter(x => x.id !== b.id), 'No se repite más. Lo ya anotado queda.'), project: b => { ui.project = b.id || null; render(); }, showdone: () => { ui.showDone = !ui.showDone; render(); },
   mon: b => { ui.month = addMonths(ui.month + '-01', +b.n).slice(0, 7); render(); },
   move: b => commit(() => { const t = find('tasks', b.id); t.status = b.to; t.done = b.to === 'done'; t.doneAt = t.done ? today() : null; }),
   pay: b => { const v = find('dues', b.id), card = isCardPayment(v.title), adds = v.amount && !card; commit(() => { if (adds) S.moves.push({ id: uid(), type: 'gasto', amount: v.amount, cat: v.cat, group: find('cats', v.cat)?.group || 'nec', date: today(), pay: S.lastPay, note: v.title }); if (v.repeat === 'none') S.dues = S.dues.filter(x => x !== v); else { v.dia = v.dia || D(v.date).getDate(); const n = addMonths(v.date.slice(0, 7) + '-01', v.repeat === 'yearly' ? 12 : 1); v.date = n.slice(0, 8) + pad(Math.min(v.dia, lastDay(D(n)))); } }, adds ? 'Pagado y sumado a tus gastos' : card ? 'Pagado. No se suma: las compras ya están cargadas.' : 'Pagado'); },
@@ -418,6 +435,6 @@ if ('serviceWorker' in navigator && !framed) navigator.serviceWorker.register('s
 if (S.profile) { W = null; }
 const intro = $('#intro'), endIntro = () => intro?.remove(); // un toque la saltea
 intro?.addEventListener('animationend', e => { if (e.target === intro) endIntro(); }); intro?.addEventListener('click', endIntro); setTimeout(endIntro, 2500);
-if (S.profile) save(); render(); tick(); setInterval(tick, 20000);
+if (S.profile) { monthly(); save(); } render(); tick(); setInterval(tick, 20000);
 let lastDay_ = today();
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; tick(); if (editing || dlg.open || !S.profile) return; if (lastDay_ !== today()) { ui.day = lastDay_ = today(); } render(); });

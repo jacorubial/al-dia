@@ -132,6 +132,9 @@ function dueReminders(S, now = Date.now()) {
     if (i < 2) for (const v of S.dues) if (v.date === d)
       push(`v:${v.id}:${d}:${i}`, at(t0, wake), at(t0, '23:59'), `Vence ${v.title}`, i ? 'Mañana' : 'Hoy');
   }
+  const m = t0.slice(0, 7); // gastos de una vez por mes: aviso el día 1
+  for (const x of S.moves || []) if (x.type === 'gasto' && x.date === m + '-01' && (S.fixed || []).some(f => f.id === x.fixed))
+    push(`f:${x.fixed}:${m}`, at(m + '-01', wake), at(m + '-01', '23:59'), `Hoy se paga: ${x.note || S.cats.find(c => c.id === x.cat)?.name || 'gasto mensual'}`, 'Ya está anotado en Finanzas.');
   return out;
 }
 if (typeof module !== 'undefined') module.exports = { parseQuick, parseMoney, startsOn, occursOn, nextDate, addMonths, addDays, dueReminders, iso, D };

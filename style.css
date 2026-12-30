@@ -40,7 +40,7 @@ section{margin-bottom:26px}.sh{display:flex;align-items:center;justify-content:s
 /* finanzas */
 .fin{padding-top:8px}.fin .sh{margin:0 -10px}.fin .sh b{font-size:18px}.fin p{margin:6px 0 0}.fin h2{font-size:clamp(34px,11vw,52px);overflow-wrap:anywhere}.fin dl{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 0}.fin dt{font-size:14px}.fin dd{margin:0;font-weight:700;font-size:18px}
 .add{margin-bottom:22px}.add .pri{flex:1;background:var(--ac)}.grp{margin-bottom:16px}.grp>div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin-bottom:5px}.grp small{display:block;margin-top:4px;font-size:14px}.day{font-size:14px;color:var(--dim);font-weight:600;margin-top:14px}.in{color:var(--act)}.row>b{white-space:nowrap}
-.types button{flex:1}.amount span{display:flex;align-items:center;gap:8px;font-size:34px;font-weight:800;border-bottom:2px solid var(--ac)}.amount input:not([type=checkbox]){border:0;padding:4px 0;font-size:34px;font-weight:800;outline:0;border-radius:0}
+.types button,.freq button{flex:1}.amount span{display:flex;align-items:center;gap:8px;font-size:34px;font-weight:800;border-bottom:2px solid var(--ac)}.amount input:not([type=checkbox]){border:0;padding:4px 0;font-size:34px;font-weight:800;outline:0;border-radius:0}
 .sheet .pct{grid-template-columns:1fr 92px auto;align-items:center;font-size:16px}.pct small{display:block}.pct input{text-align:right}.pct i{font-style:normal}
 /* calendario */
 .tools{display:flex;align-items:center;padding:0 8px 6px;gap:2px}.tools select{width:auto;margin-left:auto;min-height:44px}

@@ -1,5 +1,5 @@
 // Guarda la app para usarla sin internet y muestra las notificaciones.
-const CACHE = 'aldia-v5';
+const CACHE = 'aldia-v6';
 const FILES = ['./', 'index.html', 'style.css', 'core.js', 'finanzas.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

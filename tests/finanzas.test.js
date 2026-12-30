@@ -47,3 +47,12 @@ test('la migración conserva gastos, cumpleaños y vencimientos', () => {
   eq(n.events.map(e => [e.title, e.repeat, e.remind]), [['Cumple de Mamá', 'yearly', 1440], ['DNI', 'none', 43200]]); eq(F.migrate(n), n);
   const at = new Date(2027, 0, 2, 9, 5).getTime(); eq(C.dueReminders({ ...n, tasks: [], profile: { summary: '09:00' }, notified: {} }, at).map(r => r.title), ['DNI']);
 });
+test('una vez por mes: se anota solo, una sola vez, en cada mes', () => {
+  const cats = [{ id: 'fac', group: 'nec' }], fx = [{ id: 'f', type: 'gasto', amount: 100, cat: 'fac', pay: 'Débito', note: '', last: '2026-11' }];
+  const r = F.addFixed(fx, [], cats, '2027-01'); eq(r.moves.map(m => [m.date, m.amount, m.group]), [['2026-12-01', 100, 'nec'], ['2027-01-01', 100, 'nec']]); eq(r.fixed[0].last, '2027-01');
+  eq(F.addFixed(r.fixed, r.moves, cats, '2027-01'), null); eq(F.addFixed(r.fixed, [], cats, '2027-01'), null); // borrado a mano: no vuelve
+  const c = F.changeFixed(r.fixed, r.moves, 'f', '2027-01', { type: 'gasto', amount: 150, cat: 'fac', group: 'nec', pay: '', note: '' }); eq(c.moves.map(m => m.amount), [100, 150]);
+  eq(F.addFixed(c.fixed, c.moves, cats, '2027-02').moves.at(-1).amount, 150);
+  const S = { events: [], tasks: [], dues: [], moves: r.moves, fixed: r.fixed, cats: [{ id: 'fac', name: 'Facultad' }], notified: {}, profile: { summary: '09:00' } };
+  eq(C.dueReminders(S, new Date(2027, 0, 1, 9, 1).getTime()).map(x => x.title), ['Hoy se paga: Facultad']); eq(C.dueReminders(S, new Date(2027, 0, 2, 9, 1).getTime()), []);
+});
